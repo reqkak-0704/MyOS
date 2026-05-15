@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>マイOS</title>
+<!-- ライブラリ -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=Space+Mono:wght@400;700&display=swap');
+:root{
+  --bg:#08080f;--bg2:#111119;--bg3:#1c1c26;--bg4:#242430;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.14);
+  --accent:#7c6fff;--accent2:#00e5b0;--accent3:#ff6b6b;--accent4:#ffd93d;
+  --text:#eaeaf2;--text2:#9090aa;--text3:#55556a;
+  --r:14px;--font:'Noto Sans JP',sans-serif;--mono:'Space Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+
+/* LOCK */
+#lockScreen{position:fixed;inset:0;z-index:1000;background:var(--bg);display:flex;align-items:center;justify-content:center;flex-direction:column;padding:20px;}
+.lock-logo{font-family:var(--mono);font-size:28px;font-weight:700;color:var(--accent);margin-bottom:8px;}
+.lock-sub{font-size:13px;color:var(--text2);margin-bottom:36px;}
+.lock-dots{display:flex;gap:14px;margin-bottom:28px;}
+.lock-dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--border2);transition:all .15s;}
+.lock-dot.filled{background:var(--accent);border-color:var(--accent);}
+.lock-dot.error{background:var(--accent3);border-color:var(--accent3);}
+.pin-pad{display:grid;grid-template-columns:repeat(3,72px);gap:12px;}
+.pin-btn{width:72px;height:72px;border-radius:50%;border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-family:var(--font);font-size:20px;font-weight:500;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;}
+.pin-btn:hover{background:var(--bg4);}
+.pin-btn:active{transform:scale(.93);background:var(--accent);border-color:var(--accent);color:#fff;}
+.pin-btn.del{font-size:16px;}
+.lock-err{font-size:13px;color:var(--accent3);margin-top:16px;min-height:20px;text-align:center;}
+.lock-sec{font-size:11px;color:var(--text3);margin-top:24px;text-align:center;line-height:1.7;max-width:280px;}
+
+/* PIN SETUP */
+#pinSetup{position:fixed;inset:0;z-index:900;background:var(--bg);display:none;align-items:center;justify-content:center;flex-direction:column;padding:20px;}
+
+/* SETUP */
+#setup{position:fixed;inset:0;z-index:500;background:var(--bg);overflow-y:auto;display:none;align-items:flex-start;justify-content:center;padding:24px 16px 60px;}
+.setup-box{width:100%;max-width:540px;}
+.setup-logo{font-family:var(--mono);font-size:22px;font-weight:700;color:var(--accent);margin-bottom:28px;}
+.step-bar{display:flex;gap:5px;margin-bottom:28px;}
+.step-seg{flex:1;height:3px;border-radius:2px;background:var(--border2);transition:background .3s;}
+.step-seg.on{background:var(--accent);}
+.step-title{font-size:20px;font-weight:700;margin-bottom:6px;}
+.step-sub{font-size:13px;color:var(--text2);margin-bottom:22px;line-height:1.6;}
+.step-pane{display:none;}
+.step-pane.on{display:block;}
+.fg{margin-bottom:18px;}
+.fg label{display:block;font-size:13px;color:var(--text2);margin-bottom:7px;font-weight:500;}
+.req{color:var(--accent3);}
+input[type=text],input[type=date],input[type=password],textarea,select{width:100%;padding:11px 14px;background:var(--bg3);border:1px solid var(--border2);border-radius:10px;color:var(--text);font-family:var(--font);font-size:14px;outline:none;transition:border-color .2s;appearance:none;}
+input:focus,textarea:focus,select:focus{border-color:var(--accent);}
+textarea{resize:vertical;min-height:80px;line-height:1.7;}
+select option{background:var(--bg2);}
+.chips{display:flex;flex-wrap:wrap;gap:8px;}
+.chip{padding:8px 14px;border:1px solid var(--border2);border-radius:20px;font-size:13px;cursor:pointer;transition:all .2s;background:var(--bg3);user-select:none;}
+.chip.on{background:rgba(124,111,255,.2);border-color:rgba(124,111,255,.6);color:#a89fff;}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+@media(max-width:400px){.row2{grid-template-columns:1fr;}}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:12px 22px;border-radius:10px;border:none;cursor:pointer;font-family:var(--font);font-size:14px;font-weight:500;transition:all .2s;}
+.btn-p{background:var(--accent);color:#fff;}
+.btn-p:hover{background:#6a5ee0;}
+.btn-s{background:var(--bg3);color:var(--text);border:1px solid var(--border2);}
+.btn-s:hover{border-color:var(--text3);}
+.btn-d{background:rgba(255,107,107,.15);color:var(--accent3);border:1px solid rgba(255,107,107,.3);}
+.btn-sm{padding:8px 16px;font-size:13px;}
+.btn-row{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap;}
+.spinner{width:36px;height:36px;border:3px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 14px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.spin-box{text-align:center;padding:36px 20px;}
+.spin-msg{font-size:14px;color:var(--text2);}
+.res-item{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:var(--bg4);border-radius:8px;margin-bottom:8px;}
+.res-chk{width:18px;height:18px;border:1.5px solid var(--border2);border-radius:5px;flex-shrink:0;margin-top:2px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:11px;transition:all .2s;color:#000;}
+.res-chk.on{background:var(--accent2);border-color:var(--accent2);}
+
+/* APP */
+#app{display:none;flex-direction:column;min-height:100vh;}
+.header{position:sticky;top:0;z-index:100;background:rgba(8,8,15,.93);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);padding:10px 16px;display:flex;align-items:center;justify-content:space-between;}
+.logo{font-family:var(--mono);font-size:17px;font-weight:700;color:var(--accent);}
+.hnick{font-size:12px;color:var(--text2);background:var(--bg3);padding:3px 10px;border-radius:20px;}
+.hdate{font-family:var(--mono);font-size:11px;color:var(--text3);}
+.hlock{background:none;border:1px solid var(--border);padding:5px 10px;border-radius:8px;color:var(--text2);font-size:12px;cursor:pointer;transition:all .2s;}
+.hlock:hover{border-color:var(--border2);color:var(--text);}
+.nav{display:flex;gap:2px;padding:10px 16px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--border);}
+.nav::-webkit-scrollbar{display:none;}
+.nb{flex-shrink:0;padding:7px 14px;border:none;background:none;color:var(--text2);font-family:var(--font);font-size:13px;border-radius:8px;cursor:pointer;transition:all .2s;white-space:nowrap;}
+.nb:hover{color:var(--text);background:var(--bg3);}
+.nb.on{background:var(--accent);color:#fff;}
+.main{flex:1;padding:16px;max-width:860px;margin:0 auto;width:100%;}
+.screen{display:none;}
+.screen.on{display:block;}
+
+/* CARDS */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:18px;margin-bottom:14px;}
+.cttl{font-size:12px;font-weight:500;color:var(--text2);text-transform:uppercase;letter-spacing:.8px;margin-bottom:14px;display:flex;align-items:center;gap:7px;}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex-shrink:0;}
+.sg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px;}
+.stat{background:var(--bg3);border:1px solid var(--border);border-radius:12px;padding:14px;text-align:center;}
+.sv{font-family:var(--mono);font-size:26px;font-weight:700;}
+.sl{font-size:11px;color:var(--text2);margin-top:3px;}
+.alert{display:flex;align-items:center;gap:8px;padding:11px 14px;border-radius:10px;margin-bottom:10px;font-size:13px;}
+.ad{background:rgba(255,107,107,.1);border:1px solid rgba(255,107,107,.3);color:#ff9999;}
+.aw{background:rgba(255,217,61,.07);border:1px solid rgba(255,217,61,.25);color:#ffd93d;}
+.ai-al{background:rgba(124,111,255,.1);border:1px solid rgba(124,111,255,.3);color:#a89fff;}
+.sec-al{background:rgba(0,229,176,.07);border:1px solid rgba(0,229,176,.25);color:var(--accent2);font-size:12px;}
+
+/* TASKS */
+.ti{display:flex;align-items:flex-start;gap:11px;padding:13px;background:var(--bg3);border:1px solid var(--border);border-radius:10px;margin-bottom:8px;transition:border-color .2s;}
+.ti:hover{border-color:var(--border2);}
+.ti.od{border-color:rgba(255,107,107,.35);background:rgba(255,107,107,.04);}
+.ti.dn{opacity:.45;}
+.tchk{width:20px;height:20px;border-radius:6px;border:1.5px solid var(--border2);background:none;cursor:pointer;flex-shrink:0;margin-top:1px;display:flex;align-items:center;justify-content:center;transition:all .2s;color:#000;font-size:12px;}
+.tchk.on{background:var(--accent2);border-color:var(--accent2);}
+.tbody{flex:1;min-width:0;}
+.tname{font-size:14px;font-weight:500;margin-bottom:5px;}
+.ti.dn .tname{text-decoration:line-through;color:var(--text2);}
+.ttags{display:flex;flex-wrap:wrap;gap:6px;}
+.badge{display:inline-flex;align-items:center;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:500;}
+.bc{background:rgba(124,111,255,.2);color:#a89fff;}
+.bs0{background:rgba(144,144,168,.15);color:var(--text2);}
+.bs1{background:rgba(124,111,255,.2);color:#a89fff;}
+.bs2{background:rgba(0,229,176,.2);color:var(--accent2);}
+.bs3{background:rgba(255,107,107,.2);color:var(--accent3);}
+.bp3{background:rgba(255,107,107,.15);color:#ff9999;}
+.bp2{background:rgba(255,217,61,.12);color:#ffd93d;}
+.bp1{background:rgba(144,144,168,.12);color:var(--text2);}
+.cd{font-family:var(--mono);font-size:11px;padding:3px 7px;border-radius:5px;}
+.cdu{background:rgba(255,107,107,.2);color:var(--accent3);}
+.cds{background:rgba(255,217,61,.15);color:#ffd93d;}
+.cdo{background:rgba(0,229,176,.15);color:var(--accent2);}
+.tacts{display:flex;gap:5px;flex-shrink:0;}
+.ib{width:28px;height:28px;border-radius:7px;border:1px solid var(--border);background:none;color:var(--text2);cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center;transition:all .2s;}
+.ib:hover{background:var(--bg);border-color:var(--border2);}
+.ib.del:hover{color:var(--accent3);border-color:rgba(255,107,107,.4);}
+.tabs{display:flex;gap:3px;background:var(--bg3);padding:4px;border-radius:10px;margin-bottom:14px;}
+.tab{flex:1;padding:8px;text-align:center;border:none;background:none;color:var(--text2);font-family:var(--font);font-size:12px;border-radius:7px;cursor:pointer;transition:all .2s;white-space:nowrap;}
+.tab.on{background:var(--bg2);color:var(--text);}
+
+/* MODAL */
+.overlay{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.75);backdrop-filter:blur(4px);display:flex;align-items:flex-end;}
+@media(min-width:600px){.overlay{align-items:center;justify-content:center;}}
+.modal{background:var(--bg2);border:1px solid var(--border2);border-radius:20px 20px 0 0;padding:22px;width:100%;max-width:580px;max-height:90vh;overflow-y:auto;}
+@media(min-width:600px){.modal{border-radius:18px;}}
+.mttl{font-size:17px;font-weight:700;margin-bottom:18px;}
+.macts{display:flex;gap:8px;margin-top:18px;}
+.hidden{display:none!important;}
+
+/* FILE DROP ZONE */
+.drop-zone{border:2px dashed var(--border2);border-radius:12px;padding:32px 20px;text-align:center;cursor:pointer;transition:all .2s;background:var(--bg3);}
+.drop-zone:hover,.drop-zone.drag{border-color:var(--accent);background:rgba(124,111,255,.07);}
+.drop-icon{font-size:36px;margin-bottom:10px;}
+.drop-text{font-size:14px;color:var(--text2);margin-bottom:6px;}
+.drop-sub{font-size:12px;color:var(--text3);}
+.file-badge{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;background:var(--bg4);border:1px solid var(--border2);border-radius:8px;font-size:12px;margin:4px;}
+.file-badge .ext{padding:2px 6px;border-radius:4px;font-size:10px;font-weight:700;font-family:var(--mono);}
+.ext-pdf{background:rgba(255,107,107,.2);color:#ff9999;}
+.ext-xlsx,.ext-xls,.ext-csv{background:rgba(0,229,176,.2);color:var(--accent2);}
+.ext-docx,.ext-doc{background:rgba(124,111,255,.2);color:#a89fff;}
+.ext-txt{background:rgba(255,217,61,.15);color:#ffd93d;}
+.file-result{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:14px;margin-top:12px;}
+.file-result-ttl{font-size:13px;font-weight:600;margin-bottom:8px;display:flex;align-items:center;gap:6px;}
+.file-result-body{font-size:12px;color:var(--text2);line-height:1.8;white-space:pre-wrap;max-height:200px;overflow-y:auto;}
+
+/* MISC */
+#radarCanvas{display:block;margin:0 auto;}
+.pr{margin-bottom:12px;}
+.pl{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px;}
+.pb{height:6px;background:var(--bg3);border-radius:3px;overflow:hidden;}
+.pf{height:100%;border-radius:3px;transition:width .6s ease;}
+.tli{display:flex;gap:12px;padding-bottom:18px;position:relative;}
+.tli::before{content:'';position:absolute;left:13px;top:28px;bottom:0;width:1px;background:var(--border);}
+.tli:last-child::before{display:none;}
+.tld{width:28px;height:28px;border-radius:50%;background:var(--bg3);border:2px solid var(--accent);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:11px;}
+.ca{max-height:360px;overflow-y:auto;margin-bottom:14px;display:flex;flex-direction:column;gap:12px;}
+.cm{display:flex;gap:9px;}
+.cm.me{flex-direction:row-reverse;}
+.cav{width:30px;height:30px;border-radius:50%;background:var(--bg3);display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;}
+.cb{max-width:82%;padding:11px 14px;border-radius:14px;font-size:13px;line-height:1.7;}
+.cm.ai .cb{background:var(--bg3);border:1px solid var(--border);border-radius:4px 14px 14px 14px;}
+.cm.me .cb{background:var(--accent);color:#fff;border-radius:14px 4px 14px 14px;}
+.cir{display:flex;gap:8px;}
+.cir input{flex:1;}
+.typing{display:flex;gap:4px;padding:10px 14px;}
+.typing span{width:5px;height:5px;background:var(--text3);border-radius:50%;animation:bop .9s infinite;}
+.typing span:nth-child(2){animation-delay:.15s;}
+.typing span:nth-child(3){animation-delay:.3s;}
+@keyframes bop{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-5px)}}
+.wgi{display:flex;align-items:center;gap:10px;padding:10px 13px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;margin-bottom:7px;}
+.wgc{font-size:16px;cursor:pointer;}
+.wgt{flex:1;font-size:13px;}
+.wgt.dn{text-decoration:line-through;color:var(--text2);}
+.empty{text-align:center;padding:36px 20px;color:var(--text3);font-size:13px;}
+.ei{font-size:36px;margin-bottom:10px;}
+.mc2{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:13px;margin-bottom:8px;}
+.ser{display:flex;align-items:center;gap:12px;margin-bottom:12px;}
+.sel2{width:90px;font-size:13px;flex-shrink:0;}
+.ser input[type=range]{flex:1;accent-color:var(--accent);}
+.sev{font-family:var(--mono);font-size:13px;width:20px;text-align:right;color:var(--accent);}
+.sh{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+.st{font-size:19px;font-weight:700;}
+.apirow{display:flex;gap:8px;margin-bottom:10px;}
+.apirow input{flex:1;font-family:var(--mono);font-size:12px;}
+.toggle-row{display:flex;align-items:center;gap:8px;font-size:13px;}
+.tsw{width:36px;height:20px;background:var(--bg3);border:1px solid var(--border2);border-radius:10px;position:relative;cursor:pointer;transition:background .2s;flex-shrink:0;}
+.tsw.on{background:var(--accent);}
+.tsw::after{content:'';position:absolute;width:14px;height:14px;border-radius:50%;background:#fff;top:2px;left:2px;transition:left .2s;}
+.tsw.on::after{left:18px;}
+</style>
+</head>
+<body>
+
+<!-- LOCK SCREEN -->
+<div id="lockScreen">
+  <div class="lock-logo">MyOS</div>
+  <div class="lock-sub" id="lockSub">PINを入力してください</div>
+  <div class="lock-dots" id="lockDots">
+    <div class="lock-dot" id="ld0"></div><div class="lock-dot" id="ld1"></div>
+    <div class="lock-dot" id="ld2"></div><div class="lock-dot" id="ld3"></div>
+  </div>
+  <div class="pin-pad">
+    <button class="pin-btn" onclick="pinIn('1')">1</button><button class="pin-btn" onclick="pinIn('2')">2</button><button class="pin-btn" onclick="pinIn('3')">3</button>
+    <button class="pin-btn" onclick="pinIn('4')">4</button><button class="pin-btn" onclick="pinIn('5')">5</button><button class="pin-btn" onclick="pinIn('6')">6</button>
+    <button class="pin-btn" onclick="pinIn('7')">7</button><button class="pin-btn" onclick="pinIn('8')">8</button><button class="pin-btn" onclick="pinIn('9')">9</button>
+    <button class="pin-btn" style="visibility:hidden"></button><button class="pin-btn" onclick="pinIn('0')">0</button><button class="pin-btn del" onclick="pinDel()">⌫</button>
+  </div>
+  <div class="lock-err" id="lockErr"></div>
+  <div class="lock-sec">🔒 データはAES-256で暗号化されています。<br>PINなしでは読み取ることができません。</div>
+</div>
+
+<!-- PIN SETUP -->
+<div id="pinSetup">
+  <div class="step-title" id="psTitle" style="margin-bottom:8px">PINを設定する</div>
+  <div class="lock-sub" id="psSub">4桁の数字を入力してください<br>データの暗号化に使用します</div>
+  <div class="lock-dots" id="psDots">
+    <div class="lock-dot" id="psd0"></div><div class="lock-dot" id="psd1"></div>
+    <div class="lock-dot" id="psd2"></div><div class="lock-dot" id="psd3"></div>
+  </div>
+  <div class="pin-pad">
+    <button class="pin-btn" onclick="psIn('1')">1</button><button class="pin-btn" onclick="psIn('2')">2</button><button class="pin-btn" onclick="psIn('3')">3</button>
+    <button class="pin-btn" onclick="psIn('4')">4</button><button class="pin-btn" onclick="psIn('5')">5</button><button class="pin-btn" onclick="psIn('6')">6</button>
+    <button class="pin-btn" onclick="psIn('7')">7</button><button class="pin-btn" onclick="psIn('8')">8</button><button class="pin-btn" onclick="psIn('9')">9</button>
+    <button class="pin-btn" style="visibility:hidden"></button><button class="pin-btn" onclick="psIn('0')">0</button><button class="pin-btn del" onclick="psDel()">⌫</button>
+  </div>
+  <div class="lock-err" id="psErr"></div>
+</div>
+
+<!-- SETUP -->
+<div id="setup">
+ <div class="setup-box">
+  <div class="setup-logo">MyOS</div>
+  <div class="step-bar" id="stepBar"></div>
+  <div class="step-pane on" id="sp0">
+   <div class="step-title">AIを接続する</div>
+   <div class="step-sub">Gemini APIキーを設定します。初期設定後にAIが今週のタスクと成長計画を自動生成します。</div>
+   <div class="fg"><label>Gemini APIキー <span class="req">*</span></label><input type="password" id="s_api" placeholder="AIzaSy..."><div style="font-size:12px;color:var(--text3);margin-top:6px">Google AI Studioから取得。端末内にのみ暗号化保存されます。</div></div>
+   <div class="btn-row"><button class="btn btn-p" onclick="gs(1)">次へ →</button></div>
+  </div>
+  <div class="step-pane" id="sp1">
+   <div class="step-title">基本プロフィール</div>
+   <div class="fg"><label>ニックネーム <span class="req">*</span></label><input type="text" id="s_nick" placeholder="例: タカシ、K"></div>
+   <div class="fg"><label>立場・経験年数</label>
+    <select id="s_lv"><option>新人（1〜2年）</option><option selected>中堅（3〜7年）</option><option>ベテラン（8年以上）</option><option>リーダー・管理職</option></select>
+   </div>
+   <div class="btn-row"><button class="btn btn-s" onclick="gs(0)">← 戻る</button><button class="btn btn-p" onclick="gs(2)">次へ →</button></div>
+  </div>
+  <div class="step-pane" id="sp2">
+   <div class="step-title">担当業務</div>
+   <div class="fg"><label>業務カテゴリ（複数選択）</label>
+    <div class="chips" id="s_cats">
+     <div class="chip" data-v="営業活動">営業活動</div><div class="chip" data-v="顧客対応">顧客対応</div>
+     <div class="chip" data-v="検査・品質管理">検査・品質管理</div><div class="chip" data-v="納品・配送">納品・配送</div>
+     <div class="chip" data-v="システム開発">システム開発</div><div class="chip" data-v="社内会議・調整">社内会議・調整</div>
+     <div class="chip" data-v="社内問題対応">社内問題対応</div><div class="chip" data-v="事務・書類作成">事務・書類作成</div>
+     <div class="chip" data-v="採用・育成">採用・育成</div><div class="chip" data-v="企画・提案">企画・提案</div>
+    </div>
+   </div>
+   <div class="fg"><label>業務の詳細</label><textarea id="s_jd" placeholder="例: 既存顧客への定期訪問と新規開拓を並行。社内システム改修も担当。"></textarea></div>
+   <div class="btn-row"><button class="btn btn-s" onclick="gs(1)">← 戻る</button><button class="btn btn-p" onclick="gs(3)">次へ →</button></div>
+  </div>
+  <div class="step-pane" id="sp3">
+   <div class="step-title">目標と課題</div>
+   <div class="fg"><label>今月の最重要目標 <span class="req">*</span></label><input type="text" id="s_gm" placeholder="例: 新規3社獲得、検査フロー改善"></div>
+   <div class="fg"><label>仕事で大切にしている軸・信念</label><textarea id="s_val" placeholder="例: 顧客との信頼関係を最優先。"></textarea></div>
+   <div class="fg"><label>苦手・後回しにしがちな業務</label><textarea id="s_wk" placeholder="例: 報告書作成、社内調整"></textarea></div>
+   <div class="fg"><label>今抱えている課題や悩み</label><textarea id="s_iss" placeholder="例: 新規開拓の件数が伸びない。"></textarea></div>
+   <div class="btn-row"><button class="btn btn-s" onclick="gs(2)">← 戻る</button><button class="btn btn-p" onclick="gs(4)">次へ →</button></div>
+  </div>
+  <div class="step-pane" id="sp4">
+   <div class="step-title">スキル自己評価</div>
+   <div class="step-sub">今の自分を正直に（1〜10）。</div>
+   <div id="skillSetup"></div>
+   <div class="btn-row"><button class="btn btn-s" onclick="gs(3)">← 戻る</button><button class="btn btn-p" onclick="gs(5)">AIに計画を作ってもらう →</button></div>
+  </div>
+  <div class="step-pane" id="sp5">
+   <div class="step-title">AIが計画を作成中...</div>
+   <div class="step-sub">入力情報をもとに今週のタスクと成長アクションを生成します。</div>
+   <div id="genArea"><div class="spin-box"><div class="spinner"></div><div class="spin-msg" id="spinMsg">AIがあなたの業務内容を分析しています...</div></div></div>
+  </div>
+ </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+ <div class="header">
+  <div style="display:flex;align-items:center;gap:10px"><div class="logo">MyOS</div><div class="hnick" id="hNick"></div></div>
+  <div style="display:flex;align-items:center;gap:8px"><div class="hdate" id="hDate"></div><button class="hlock" onclick="lockApp()">🔒</button></div>
+ </div>
+ <nav class="nav">
+  <button class="nb on" onclick="showS('home',this)">🏠 ホーム</button>
+  <button class="nb" onclick="showS('tasks',this)">📋 タスク</button>
+  <button class="nb" onclick="showS('meet',this)">🤝 連絡</button>
+  <button class="nb" onclick="showS('files',this)">📎 ファイル</button>
+  <button class="nb" onclick="showS('skills',this)">📈 成長</button>
+  <button class="nb" onclick="showS('memo',this)">💭 メモ</button>
+  <button class="nb" onclick="showS('ai',this)">🤖 AI相談</button>
+  <button class="nb" onclick="showS('cfg',this)">⚙️ 設定</button>
+ </nav>
+ <main class="main">
+
+  <!-- HOME -->
+  <div class="screen on" id="s-home">
+   <div id="alertsArea"></div>
+   <div class="sg" id="statsArea"></div>
+   <div class="card"><div class="cttl"><span class="dot"></span>今週の目標・成長アクション</div><div id="wgHome"></div></div>
+   <div class="card"><div class="cttl"><span class="dot" style="background:var(--accent3)"></span>急ぎ・期限切れ</div><div id="urgHome"></div></div>
+   <div class="card"><div class="cttl"><span class="dot" style="background:var(--accent4)"></span>最近できていない業務</div><div id="neglArea"></div></div>
+  </div>
+
+  <!-- TASKS -->
+  <div class="screen" id="s-tasks">
+   <div class="sh"><div class="st">📋 タスク管理</div><button class="btn btn-p btn-sm" onclick="openTM()">＋ 追加</button></div>
+   <div class="tabs">
+    <button class="tab on" data-f="active" onclick="ftask(this)">未完了</button>
+    <button class="tab" data-f="today" onclick="ftask(this)">今日</button>
+    <button class="tab" data-f="week" onclick="ftask(this)">今週</button>
+    <button class="tab" data-f="overdue" onclick="ftask(this)">遅延</button>
+    <button class="tab" data-f="done" onclick="ftask(this)">完了</button>
+   </div>
+   <div id="taskList"></div>
+  </div>
+
+  <!-- MEET -->
+  <div class="screen" id="s-meet">
+   <div class="sh"><div class="st">🤝 連絡・打ち合わせ</div><button class="btn btn-p btn-sm" onclick="openMM()">＋ 追加</button></div>
+   <div class="tabs">
+    <button class="tab on" data-f="all" onclick="fmeet(this)">全て</button>
+    <button class="tab" data-f="urgent" onclick="fmeet(this)">急ぎ</button>
+   </div>
+   <div id="meetList"></div>
+  </div>
+
+  <!-- FILES -->
+  <div class="screen" id="s-files">
+   <div class="st" style="margin-bottom:6px">📎 ファイル読み取り</div>
+   <div style="font-size:13px;color:var(--text2);margin-bottom:14px">PDF・Excel・CSV・Word・テキストをアップロードするとAIが内容を分析します</div>
+   <div class="alert sec-al" style="margin-bottom:14px">🛡️ ファイル内容はマスク処理後にAIへ送信されます。端末外には保存されません。</div>
+
+   <div class="card">
+    <div class="cttl"><span class="dot"></span>ファイルをアップロード</div>
+    <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()"
+         ondragover="event.preventDefault();this.classList.add('drag')"
+         ondragleave="this.classList.remove('drag')"
+         ondrop="event.preventDefault();this.classList.remove('drag');handleFiles(event.dataTransfer.files)">
+     <div class="drop-icon">📁</div>
+     <div class="drop-text">クリックまたはドラッグ＆ドロップ</div>
+     <div class="drop-sub">PDF / Excel(.xlsx,.xls) / CSV / Word(.docx) / テキスト</div>
+    </div>
+    <input type="file" id="fileInput" style="display:none" accept=".pdf,.xlsx,.xls,.csv,.docx,.doc,.txt" multiple onchange="handleFiles(this.files)">
+    <div id="fileStatus" style="margin-top:12px"></div>
+   </div>
+
+   <div class="card hidden" id="fileResultCard">
+    <div class="cttl"><span class="dot" style="background:var(--accent2)"></span>AI分析結果</div>
+    <div id="fileResultArea"></div>
+   </div>
+
+   <div class="card">
+    <div class="cttl"><span class="dot"></span>読み取り履歴</div>
+    <div id="fileHistory"></div>
+   </div>
+  </div>
+
+  <!-- SKILLS -->
+  <div class="screen" id="s-skills">
+   <div class="st" style="margin-bottom:14px">📈 スキル・成長</div>
+   <div class="card"><div class="cttl"><span class="dot" style="background:var(--accent2)"></span>スキルレーダー</div>
+    <canvas id="radarCanvas" width="260" height="260"></canvas>
+    <button class="btn btn-s btn-sm" style="width:100%;margin-top:12px" onclick="openSE()">スキルを更新</button>
+   </div>
+   <div class="card"><div class="cttl"><span class="dot" style="background:var(--accent4)"></span>今月の目標進捗</div><div id="monthGoal"></div></div>
+   <div class="card"><div class="cttl"><span class="dot"></span>成長記録</div><button class="btn btn-s btn-sm" onclick="openGM()" style="margin-bottom:12px">＋ 記録を追加</button><div id="growthTl"></div></div>
+  </div>
+
+  <!-- MEMO -->
+  <div class="screen" id="s-memo">
+   <div class="st" style="margin-bottom:12px">💭 思考メモ</div>
+   <div class="tabs">
+    <button class="tab on" data-mt="daily" onclick="switchMT(this)">日次メモ</button>
+    <button class="tab" data-mt="weekly" onclick="switchMT(this)">週次振り返り</button>
+   </div>
+   <div id="mt-daily">
+    <div class="card"><div class="cttl"><span class="dot"></span>今日のメモ</div>
+     <textarea id="dmemo" placeholder="今日気づいたこと、学んだこと..." oninput="saveDM()"></textarea>
+     <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+      <button class="btn btn-s btn-sm" onclick="saveDM()">保存</button>
+      <button class="btn btn-s btn-sm" onclick="copyCtx()">🤖 AIへコピー</button>
+     </div>
+    </div>
+    <div class="card"><div class="cttl"><span class="dot"></span>過去のメモ</div><div id="memoHist"></div></div>
+   </div>
+   <div id="mt-weekly" style="display:none">
+    <div class="card"><div class="cttl"><span class="dot"></span>今週の振り返り</div>
+     <div class="fg"><label>よかったこと</label><textarea id="wg1"></textarea></div>
+     <div class="fg"><label>課題・改善点</label><textarea id="wg2"></textarea></div>
+     <div class="fg"><label>来週に向けて</label><textarea id="wg3"></textarea></div>
+     <button class="btn btn-p btn-sm" onclick="saveWk()">保存</button>
+    </div>
+    <div class="card"><div class="cttl"><span class="dot"></span>過去の振り返り</div><div id="wkHist"></div></div>
+   </div>
+  </div>
+
+  <!-- AI -->
+  <div class="screen" id="s-ai">
+   <div class="st" style="margin-bottom:6px">🤖 AI相談</div>
+   <div class="alert sec-al" style="margin-bottom:14px">🛡️ AI送信時は固有名詞を自動マスクします</div>
+   <div class="card"><div class="cttl"><span class="dot" style="background:var(--accent2)"></span>チャット</div>
+    <div class="ca" id="chatArea">
+     <div class="cm ai"><div class="cav">🤖</div><div class="cb">こんにちは！業務・目標・スキルを把握しています。ファイル分析結果についても相談できます。</div></div>
+    </div>
+    <div class="cir"><input type="text" id="chatIn" placeholder="相談内容を入力..." onkeydown="if(event.key==='Enter')sendChat()"><button class="btn btn-p btn-sm" onclick="sendChat()">送信</button></div>
+   </div>
+   <div class="card"><div class="cttl"><span class="dot"></span>状況サマリー（マスク済みコピー）</div>
+    <div id="ctxBox" style="background:var(--bg3);border:1px dashed var(--border2);border-radius:10px;padding:14px;font-size:12px;color:var(--text2);line-height:1.9;white-space:pre-wrap;max-height:180px;overflow-y:auto;margin-bottom:10px"></div>
+    <button class="btn btn-s btn-sm" onclick="copyCtx()">📋 マスク済みでコピー</button>
+   </div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div class="screen" id="s-cfg">
+   <div class="st" style="margin-bottom:14px">⚙️ 設定</div>
+   <div class="card" style="border-color:rgba(0,229,176,.25)"><div class="cttl"><span class="dot" style="background:var(--accent2)"></span>セキュリティ</div>
+    <div style="font-size:13px;margin-bottom:12px;color:var(--text2)">状態: <span style="color:var(--accent2)">🔒 PIN保護・AES-256暗号化有効</span></div>
+    <button class="btn btn-s btn-sm" onclick="changePin()">PINを変更</button>
+   </div>
+   <div class="card"><div class="cttl"><span class="dot"></span>APIキー</div>
+    <div class="apirow"><input type="password" id="cfg_api" placeholder="AIzaSy..."><button class="btn btn-p btn-sm" onclick="saveAK()">保存</button></div>
+   </div>
+   <div class="card"><div class="cttl"><span class="dot"></span>プロフィール</div>
+    <div class="fg"><label>ニックネーム</label><input type="text" id="cfg_n" oninput="db.p.nick=this.value;SE()"></div>
+    <div class="fg"><label>立場</label><select id="cfg_lv" onchange="db.p.level=this.value;SE()"><option>新人（1〜2年）</option><option>中堅（3〜7年）</option><option>ベテラン（8年以上）</option><option>リーダー・管理職</option></select></div>
+   </div>
+   <div class="card"><div class="cttl"><span class="dot"></span>今月の目標</div><div class="fg"><input type="text" id="cfg_gm" oninput="db.p.goalMonth=this.value;SE()"></div></div>
+   <div class="card"><div class="cttl"><span class="dot"></span>今週の目標・成長アクション</div><div id="wgCfg"></div><button class="btn btn-s btn-sm" onclick="addWG()">＋ 追加</button></div>
+   <div class="card"><div class="cttl"><span class="dot"></span>仕事の軸</div><textarea id="cfg_val" oninput="db.p.values=this.value;SE()"></textarea></div>
+   <div class="card"><div class="cttl"><span class="dot"></span>苦手業務</div><textarea id="cfg_wk" oninput="db.p.weak=this.value;SE()"></textarea></div>
+   <div class="card" style="border-color:rgba(255,107,107,.3)"><div class="cttl"><span class="dot" style="background:var(--accent3)"></span>データ管理</div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:12px">バックアップは暗号化済みで保存されます</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+     <button class="btn btn-s btn-sm" onclick="expD()">📤 エクスポート</button>
+     <button class="btn btn-s btn-sm" onclick="document.getElementById('impF').click()">📥 インポート</button>
+     <button class="btn btn-d btn-sm" onclick="if(confirm('全データを削除しますか？'))resetAll()">🗑️ 全削除</button>
+    </div>
+    <input type="file" id="impF" accept=".json" style="display:none" onchange="impD(this)">
+   </div>
+  </div>
+
+ </main>
+</div>
+
+<!-- MODALS -->
+<div class="overlay hidden" id="tModal">
+ <div class="modal">
+  <div class="mttl" id="tMttl">タスクを追加</div>
+  <div class="fg"><label>タスク名 <span class="req">*</span></label><input type="text" id="t_nm"></div>
+  <div class="row2"><div class="fg"><label>カテゴリ</label><select id="t_ct"></select></div>
+   <div class="fg"><label>ステータス</label><select id="t_st"><option value="0">未着手</option><option value="1">進行中</option><option value="2">完了</option><option value="3">遅延</option></select></div>
+  </div>
+  <div class="row2"><div class="fg"><label>優先度</label><select id="t_pr"><option value="3">🔴 高</option><option value="2" selected>🟡 中</option><option value="1">🟢 低</option></select></div>
+   <div class="fg"><label>期限</label><input type="date" id="t_du"></div>
+  </div>
+  <div class="fg"><label>メモ</label><textarea id="t_no" style="min-height:60px"></textarea></div>
+  <div class="macts"><button class="btn btn-p" onclick="saveT()">保存</button><button class="btn btn-s" onclick="cM('tModal')">キャンセル</button></div>
+ </div>
+</div>
+<div class="overlay hidden" id="mModal">
+ <div class="modal">
+  <div class="mttl">連絡・打ち合わせを追加</div>
+  <div class="fg"><label>会社名 / 相手 <span class="req">*</span></label><input type="text" id="m_co"></div>
+  <div class="row2"><div class="fg"><label>日付</label><input type="date" id="m_dt"></div>
+   <div class="fg"><label>急ぎフラグ</label><select id="m_ur"><option value="0">通常</option><option value="1">🚨 急ぎ</option></select></div>
+  </div>
+  <div class="fg"><label>内容・メモ</label><textarea id="m_no"></textarea></div>
+  <div class="fg"><label>次回期限（任意）</label><input type="date" id="m_dl"></div>
+  <div class="macts"><button class="btn btn-p" onclick="saveMt()">保存</button><button class="btn btn-s" onclick="cM('mModal')">キャンセル</button></div>
+ </div>
+</div>
+<div class="overlay hidden" id="skModal">
+ <div class="modal"><div class="mttl">スキルを更新</div><div id="seRows"></div>
+  <div class="macts"><button class="btn btn-p" onclick="saveSk()">保存</button><button class="btn btn-s" onclick="cM('skModal')">キャンセル</button></div>
+ </div>
+</div>
+<div class="overlay hidden" id="grModal">
+ <div class="modal"><div class="mttl">成長記録を追加</div>
+  <div class="fg"><label>内容</label><textarea id="g_tx" placeholder="今日学んだこと..."></textarea></div>
+  <div class="fg"><label>カテゴリ</label><select id="g_ct"></select></div>
+  <div class="macts"><button class="btn btn-p" onclick="saveGr()">保存</button><button class="btn btn-s" onclick="cM('grModal')">キャンセル</button></div>
+ </div>
+</div>
+
+<script>
+// PDF.js worker
+if(typeof pdfjsLib!=='undefined') pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+const SK=['営業力','提案力','段取り力','コミュニケーション','専門知識','セルフマネジメント'];
+const SL=['未着手','進行中','完了','遅延'];
+const PL=['','🟢 低','🟡 中','🔴 高'];
+const SKEY='myos_enc_v2';
+const PKEY='myos_pin_v2';
+const AUTO_LOCK=5*60*1000;
+
+let db={p:{nick:'',cats:[],level:'中堅（3〜7年）',goalMonth:'',values:'',weak:'',issues:'',jobDetail:''},wg:[],skills:{},tasks:[],meets:[],memos:{},weeklies:[],growth:[],apiKey:'',fileHistory:[]};
+SK.forEach(s=>{db.skills[s]=5;});
+let PIN='';
+let lockTimer=null;
+
+// ===== CRYPTO =====
+async function dKey(pin){
+  const e=new TextEncoder();
+  const km=await crypto.subtle.importKey('raw',e.encode(pin+':myos-salt-2024'),{name:'PBKDF2'},false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt:e.encode('myos-iv-salt-2024'),iterations:100000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function enc(data,pin){
+  const k=await dKey(pin);const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(JSON.stringify(data)));
+  const b=new Uint8Array(12+ct.byteLength);b.set(iv);b.set(new Uint8Array(ct),12);
+  return btoa(String.fromCharCode(...b));
+}
+async function dec(b64,pin){
+  const b=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+  const k=await dKey(pin);
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+async function hPin(pin){
+  const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(pin+'myos-pin-2024'));
+  return btoa(String.fromCharCode(...new Uint8Array(h)));
+}
+async function SE(){if(!PIN)return;localStorage.setItem(SKEY,await enc(db,PIN));}
+
+// ===== AUTO LOCK =====
+function rstLock(){clearTimeout(lockTimer);lockTimer=setTimeout(lockApp,AUTO_LOCK);}
+['click','keydown','touchstart'].forEach(e=>document.addEventListener(e,rstLock));
+function lockApp(){
+  clearTimeout(lockTimer);PIN='';pBuf='';
+  updLD([]);document.getElementById('lockErr').textContent='';
+  document.getElementById('app').style.display='none';
+  document.getElementById('lockScreen').style.display='flex';
+}
+
+// ===== MASK =====
+function mask(t){
+  let s=t;
+  s=s.replace(/(?:株式会社|有限会社|合同会社|一般社団法人|特定非営利活動法人)[^\s、。,.\n]{1,20}/g,'●●社');
+  s=s.replace(/[^\s、。,.\n]{1,15}(?:株式会社|有限会社|合同会社)/g,'●●社');
+  s=s.replace(/[ァ-ヴ一-龠a-zA-Zａ-ｚＡ-Ｚ]{2,8}(?:社|様|さん|氏|部長|課長|社長|取締役|担当)/g,m=>{const sf=m.match(/(?:社|様|さん|氏|部長|課長|社長|取締役|担当)$/)[0];return '●●'+sf;});
+  s=s.replace(/[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/g,'●@●.●');
+  s=s.replace(/0\d{1,4}[-\s]?\d{1,4}[-\s]?\d{3,4}/g,'●●-●●●●-●●●●');
+  return s;
+}
+
+// ===== LOCK PIN =====
+let pBuf='';
+function updLD(buf){for(let i=0;i<4;i++){const e=document.getElementById('ld'+i);e.classList.remove('filled','error');if(i<buf.length)e.classList.add('filled');}}
+function pinIn(d){if(pBuf.length>=4)return;pBuf+=d;updLD(pBuf);if(pBuf.length===4)setTimeout(vPin,150);}
+function pinDel(){pBuf=pBuf.slice(0,-1);updLD(pBuf);}
+async function vPin(){
+  const stored=localStorage.getItem(PKEY);
+  const h=await hPin(pBuf);
+  if(h!==stored){pErr();return;}
+  const raw=localStorage.getItem(SKEY);
+  if(raw){const d=await dec(raw,pBuf).catch(()=>null);if(!d){pErr();return;}db={...db,...d};}
+  PIN=pBuf;pBuf='';
+  document.getElementById('lockScreen').style.display='none';
+  showApp();
+}
+function pErr(){pBuf='';for(let i=0;i<4;i++){const e=document.getElementById('ld'+i);e.classList.remove('filled');e.classList.add('error');}document.getElementById('lockErr').textContent='PINが違います';setTimeout(()=>{for(let i=0;i<4;i++)document.getElementById('ld'+i).classList.remove('error');document.getElementById('lockErr').textContent='';},1200);}
+
+// ===== PIN SETUP =====
+let psBuf='',psConf='',psPhase=0;
+function updPD(buf){for(let i=0;i<4;i++){const e=document.getElementById('psd'+i);e.classList.remove('filled','error');if(i<buf.length)e.classList.add('filled');}}
+function psIn(d){if(psBuf.length>=4)return;psBuf+=d;updPD(psBuf);if(psBuf.length===4)setTimeout(psNext,150);}
+function psDel(){psBuf=psBuf.slice(0,-1);updPD(psBuf);}
+async function psNext(){
+  if(psPhase===0){psConf=psBuf;psBuf='';psPhase=1;document.getElementById('psTitle').textContent='PINを確認';document.getElementById('psSub').textContent='もう一度同じPINを入力してください';updPD([]);}
+  else{
+    if(psBuf===psConf){PIN=psBuf;const h=await hPin(PIN);localStorage.setItem(PKEY,h);document.getElementById('pinSetup').style.display='none';document.getElementById('setup').style.display='flex';psBuf='';psConf='';psPhase=0;}
+    else{psBuf='';psPhase=0;psConf='';for(let i=0;i<4;i++)document.getElementById('psd'+i).classList.add('error');document.getElementById('psErr').textContent='PINが一致しません';document.getElementById('psTitle').textContent='PINを設定する';document.getElementById('psSub').textContent='4桁の数字を入力してください';setTimeout(()=>{for(let i=0;i<4;i++)document.getElementById('psd'+i).classList.remove('error');document.getElementById('psErr').textContent='';},1500);}
+  }
+}
+async function changePin(){const np=prompt('新しいPIN（4桁）');if(!np||!/^\d{4}$/.test(np)){alert('4桁の数字を入力してください');return;}if(np!==prompt('確認のため再入力')){alert('一致しません');return;}PIN=np;localStorage.setItem(PKEY,await hPin(PIN));await SE();alert('PINを変更しました');}
+
+// ===== SETUP =====
+let cStep=0;
+const NS=6;
+function updBar(){document.getElementById('stepBar').innerHTML=Array.from({length:NS},(_,i)=>`<div class="step-seg${i<=cStep?' on':''}"></div>`).join('');}
+function gs(n){
+  if(n===1&&!document.getElementById('s_api').value.trim()){alert('APIキーを入力してください');return;}
+  if(n===2&&!document.getElementById('s_nick').value.trim()){alert('ニックネームを入力してください');return;}
+  if(n===4&&!document.getElementById('s_gm').value.trim()){alert('今月の目標を入力してください');return;}
+  if(n===5){collectD();runGen();}
+  document.getElementById('sp'+cStep).classList.remove('on');cStep=n;document.getElementById('sp'+n).classList.add('on');updBar();
+}
+function collectD(){
+  db.apiKey=document.getElementById('s_api').value.trim();
+  db.p.nick=document.getElementById('s_nick').value.trim()||'あなた';
+  db.p.level=document.getElementById('s_lv').value;
+  db.p.cats=[...document.querySelectorAll('#s_cats .chip.on')].map(c=>c.dataset.v);
+  db.p.jobDetail=document.getElementById('s_jd').value;
+  db.p.goalMonth=document.getElementById('s_gm').value;
+  db.p.values=document.getElementById('s_val').value;
+  db.p.weak=document.getElementById('s_wk').value;
+  db.p.issues=document.getElementById('s_iss').value;
+  SK.forEach(s=>{const el=document.getElementById('ss_'+s);if(el)db.skills[s]=parseInt(el.value);});
+}
+async function runGen(){
+  const area=document.getElementById('genArea');
+  const msgs=['AIが業務内容を分析しています...','今週のタスクを考えています...','成長アクションを設計しています...'];
+  let mi=0;const iv=setInterval(()=>{document.getElementById('spinMsg').textContent=msgs[mi++%msgs.length];},1800);
+  const today=new Date().toISOString().split('T')[0];
+  const pr=`あなたはビジネスパーソンの成長支援プロコーチです。以下の情報をもとに今週の具体的なタスクと成長アクションを提案してください。
+【プロフィール】ニックネーム:${db.p.nick}/立場:${db.p.level}/担当業務:${db.p.cats.join('、')}/業務詳細:${mask(db.p.jobDetail||'未記入')}/今月の目標:${mask(db.p.goalMonth)}/仕事の軸:${mask(db.p.values||'未記入')}/苦手業務:${mask(db.p.weak||'未記入')}/課題:${mask(db.p.issues||'未記入')}/スキル:${SK.map(s=>s+':'+db.skills[s]).join('、')}/今日:${today}
+JSONのみで返してください:{"comment":"一言激励50字以内","tasks":[{"name":"タスク名","cat":"カテゴリ","priority":3,"due":"YYYY-MM-DD","note":"メモ"}],"growth":[{"action":"成長アクション","reason":"理由30字"}]}
+tasks:5〜8件。growth:3〜5件。priority:3=高2=中1=低`;
+  try{const r=await callG(pr);clearInterval(iv);const d=JSON.parse(r.replace(/```json|```/g,'').trim());showGenR(d,area);}
+  catch(e){clearInterval(iv);area.innerHTML=`<div class="alert ad">AI生成失敗: ${e.message}</div><button class="btn btn-p btn-sm" style="margin-top:12px" onclick="finishS()">スキップして開始</button>`;}
+}
+function showGenR(data,area){
+  area.innerHTML=`<div class="alert ai-al" style="margin-bottom:14px">💡 ${data.comment}</div>
+    <div style="font-size:13px;font-weight:500;color:var(--text2);margin-bottom:10px">今週のタスク提案</div>
+    <div id="rtasks">${(data.tasks||[]).map((t,i)=>`<div class="res-item"><div class="res-chk on" id="rtc${i}" onclick="this.classList.toggle('on');this.textContent=this.classList.contains('on')?'✓':''">✓</div><div><div style="font-size:13px;font-weight:500">${PL[t.priority]||''} ${t.name}</div><div style="font-size:12px;color:var(--text2);margin-top:3px">${t.cat||''} ${t.due?'・'+t.due:''} ${t.note?'・'+t.note:''}</div></div></div>`).join('')}</div>
+    <div style="font-size:13px;font-weight:500;color:var(--text2);margin:16px 0 10px">今週の成長アクション</div>
+    <div id="rgrowth">${(data.growth||[]).map((g,i)=>`<div class="res-item"><div class="res-chk on" id="rgc${i}" onclick="this.classList.toggle('on');this.textContent=this.classList.contains('on')?'✓':''">✓</div><div><div style="font-size:13px;font-weight:500">${g.action}</div><div style="font-size:12px;color:var(--text2)">${g.reason}</div></div></div>`).join('')}</div>
+    <div class="btn-row"><button class="btn btn-p" onclick='applyGen(${JSON.stringify(data)})'>✓ この計画で開始する</button></div>`;
+}
+function applyGen(data){
+  (data.tasks||[]).forEach((t,i)=>{if(document.getElementById('rtc'+i)?.classList.contains('on'))db.tasks.push({id:Date.now()+i+'',name:t.name,cat:t.cat||db.p.cats[0]||'',status:0,priority:t.priority||2,due:t.due||'',note:t.note||'',createdAt:Date.now(),ai:true});});
+  db.wg=[];(data.growth||[]).forEach((g,i)=>{if(document.getElementById('rgc'+i)?.classList.contains('on'))db.wg.push({text:g.action+' — '+g.reason,done:false});});
+  finishS();
+}
+async function finishS(){await SE();document.getElementById('setup').style.display='none';showApp();}
+function showApp(){document.getElementById('app').style.display='flex';document.getElementById('app').style.flexDirection='column';initApp();rstLock();}
+function initSkillSetup(){
+  document.getElementById('skillSetup').innerHTML=SK.map(s=>`<div class="ser"><div class="sel2">${s}</div><input type="range" min="1" max="10" value="5" id="ss_${s}" oninput="document.getElementById('ssv_${s}').textContent=this.value"><div class="sev" id="ssv_${s}">5</div></div>`).join('');
+  document.querySelectorAll('#s_cats .chip').forEach(c=>{c.onclick=()=>c.classList.toggle('on');});
+}
+
+// ===== FILE READING =====
+async function readPDF(file){
+  const ab=await file.arrayBuffer();
+  const pdf=await pdfjsLib.getDocument({data:ab}).promise;
+  let text='';
+  for(let i=1;i<=Math.min(pdf.numPages,20);i++){
+    const page=await pdf.getPage(i);
+    const tc=await page.getTextContent();
+    text+=tc.items.map(it=>it.str).join(' ')+'\n';
+  }
+  return text.trim()||'（テキストを抽出できませんでした。スキャンPDFの可能性があります）';
+}
+async function readXLSX(file){
+  const ab=await file.arrayBuffer();
+  const wb=XLSX.read(ab,{type:'array'});
+  let text='';
+  wb.SheetNames.forEach(name=>{
+    const ws=wb.Sheets[name];
+    text+=`【シート: ${name}】\n`;
+    text+=XLSX.utils.sheet_to_csv(ws)+'\n\n';
+  });
+  return text.trim();
+}
+async function readCSV(file){
+  return new Promise((res,rej)=>{const r=new FileReader();r.onload=e=>res(e.target.result);r.onerror=rej;r.readAsText(file,'UTF-8');});
+}
+async function readDOCX(file){
+  // docxはZIPなのでXMLから本文抽出
+  const ab=await file.arrayBuffer();
+  try{
+    // JSZipがない場合は直接バイナリから文字列を試みる
+    const text=new TextDecoder('utf-8',{fatal:false}).decode(ab);
+    // word/document.xml内のテキストを抽出
+    const matches=text.match(/<w:t[^>]*>([^<]*)<\/w:t>/g)||[];
+    const extracted=matches.map(m=>m.replace(/<[^>]+>/g,'')).join(' ');
+    return extracted||'（Wordファイルの読み取りに対応していない形式です）';
+  }catch(e){return '（読み取りエラー: '+e.message+'）';}
+}
+async function readTXT(file){
+  return new Promise((res,rej)=>{const r=new FileReader();r.onload=e=>res(e.target.result);r.onerror=rej;r.readAsText(file,'UTF-8');});
+}
+
+function getExt(name){return name.split('.').pop().toLowerCase();}
+function extLabel(ext){
+  const map={pdf:'PDF',xlsx:'Excel',xls:'Excel',csv:'CSV',docx:'Word',doc:'Word',txt:'Text'};
+  return map[ext]||ext.toUpperCase();
+}
+
+async function handleFiles(files){
+  if(!files||!files.length)return;
+  if(!db.apiKey){alert('ファイル分析にはGemini APIキーが必要です。設定画面から入力してください。');return;}
+  const status=document.getElementById('fileStatus');
+  status.innerHTML='';
+  for(const file of files){
+    const ext=getExt(file.name);
+    const badge=`<span class="file-badge"><span class="ext ext-${ext}">${extLabel(ext)}</span>${file.name}</span>`;
+    status.innerHTML+=badge;
+  }
+  document.getElementById('fileResultCard').classList.remove('hidden');
+  document.getElementById('fileResultArea').innerHTML='<div class="spin-box"><div class="spinner"></div><div class="spin-msg">ファイルを読み取り中...</div></div>';
+
+  for(const file of files){
+    await processFile(file);
+  }
+}
+
+async function processFile(file){
+  const ext=getExt(file.name);
+  const area=document.getElementById('fileResultArea');
+  area.innerHTML='<div class="spin-box"><div class="spinner"></div><div class="spin-msg" id="fSpinMsg">'+file.name+' を解析中...</div></div>';
+  let rawText='';
+  try{
+    if(ext==='pdf') rawText=await readPDF(file);
+    else if(ext==='xlsx'||ext==='xls') rawText=await readXLSX(file);
+    else if(ext==='csv') rawText=await readCSV(file);
+    else if(ext==='docx'||ext==='doc') rawText=await readDOCX(file);
+    else if(ext==='txt') rawText=await readTXT(file);
+    else{area.innerHTML='<div class="alert ad">未対応のファイル形式です</div>';return;}
+  }catch(e){area.innerHTML=`<div class="alert ad">読み取りエラー: ${e.message}</div>`;return;}
+
+  // テキスト制限（長すぎる場合は先頭3000字）
+  const truncated=rawText.length>3000?rawText.slice(0,3000)+'…（省略）':rawText;
+  const maskedText=mask(truncated);
+
+  document.getElementById('fSpinMsg') && (document.getElementById('fSpinMsg').textContent='AIが内容を分析しています...');
+
+  const today=new Date().toISOString().split('T')[0];
+  const prompt=`以下のファイル内容を分析してください。
+ファイル名: ${file.name}
+担当者の背景: ${db.p.level}、担当業務: ${db.p.cats.join('、')}、今月の目標: ${mask(db.p.goalMonth||'未設定')}
+今日の日付: ${today}
+
+【ファイル内容（マスク済み）】
+${maskedText}
+
+以下のJSON形式で返してください（JSONのみ、マークダウン不要）:
+{
+  "summary": "内容の要約（100字以内）",
+  "actions": [{"item":"アクションアイテム","detail":"詳細"}],
+  "tasks": [{"name":"タスク名","cat":"カテゴリ","priority":2,"due":"YYYY-MM-DD or null","note":"メモ"}],
+  "memo": "メモとして保存する内容（重要ポイントのみ）",
+  "risks": ["注意点・リスク"]
+}
+tasks: 0〜5件（ファイルから読み取れる場合のみ）。priority: 3=高 2=中 1=低。`;
+
+  try{
+    const r=await callG(prompt);
+    const d=JSON.parse(r.replace(/```json|```/g,'').trim());
+    showFileResult(file.name,ext,d,rawText);
+  }catch(e){
+    area.innerHTML=`<div class="alert ad">AI分析エラー: ${e.message}</div>`;
+  }
+}
+
+function showFileResult(fname,ext,data,rawText){
+  const area=document.getElementById('fileResultArea');
+  area.innerHTML=`
+    <div class="file-result">
+      <div class="file-result-ttl"><span class="ext ext-${ext}">${extLabel(ext)}</span>${fname}</div>
+      <div style="font-size:13px;margin-bottom:12px;line-height:1.7">${data.summary||'（要約なし）'}</div>
+      ${data.risks&&data.risks.length?`<div style="margin-bottom:12px">${data.risks.map(r=>`<div class="alert aw" style="margin-bottom:6px;font-size:12px">⚠️ ${r}</div>`).join('')}</div>`:''}
+    </div>
+
+    ${data.actions&&data.actions.length?`
+    <div style="font-size:13px;font-weight:500;color:var(--text2);margin:14px 0 8px">📌 アクションアイテム</div>
+    ${data.actions.map(a=>`<div style="padding:10px 12px;background:var(--bg3);border-radius:8px;margin-bottom:6px;font-size:13px"><div style="font-weight:500;margin-bottom:3px">${a.item}</div><div style="color:var(--text2);font-size:12px">${a.detail||''}</div></div>`).join('')}`:''}
+
+    ${data.tasks&&data.tasks.length?`
+    <div style="font-size:13px;font-weight:500;color:var(--text2);margin:14px 0 8px">📋 タスクに追加（選択してください）</div>
+    ${data.tasks.map((t,i)=>`<div class="res-item"><div class="res-chk on" id="ftc${i}" onclick="this.classList.toggle('on');this.textContent=this.classList.contains('on')?'✓':''">✓</div><div><div style="font-size:13px;font-weight:500">${PL[t.priority]||''} ${t.name}</div><div style="font-size:12px;color:var(--text2)">${t.cat||''} ${t.due?'・期限:'+t.due:''} ${t.note?'・'+t.note:''}</div></div></div>`).join('')}
+    <button class="btn btn-p btn-sm" style="margin-top:8px" onclick='addFileTasks(${JSON.stringify(data.tasks)})'>選択したタスクを追加</button>`:''}
+
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+      ${data.memo?`<button class="btn btn-s btn-sm" onclick='saveFileMemo("${fname.replace(/"/g,"'")}","${(data.memo||'').replace(/"/g,"'").replace(/\n/g,' ')}")'>💭 メモとして保存</button>`:''}
+      <button class="btn btn-s btn-sm" onclick="document.getElementById('fileStatus').innerHTML='';document.getElementById('fileResultCard').classList.add('hidden')">閉じる</button>
+    </div>`;
+
+  // 履歴に追加
+  if(!Array.isArray(db.fileHistory))db.fileHistory=[];
+  db.fileHistory.unshift({id:Date.now()+'',name:fname,ext,summary:data.summary||'',date:new Date().toLocaleDateString('ja-JP'),taskCount:data.tasks?data.tasks.length:0});
+  if(db.fileHistory.length>20)db.fileHistory=db.fileHistory.slice(0,20);
+  SE();renderFileHistory();
+}
+
+function addFileTasks(tasks){
+  tasks.forEach((t,i)=>{
+    if(document.getElementById('ftc'+i)?.classList.contains('on')){
+      db.tasks.unshift({id:Date.now()+i+'',name:t.name,cat:t.cat||db.p.cats[0]||'',status:0,priority:t.priority||2,due:t.due||'',note:t.note||'',createdAt:Date.now(),ai:true});
+    }
+  });
+  SE();alert('タスクを追加しました');renderTL('active');
+}
+
+function saveFileMemo(fname,memo){
+  const k=new Date().toISOString().split('T')[0];
+  const existing=db.memos[k]||'';
+  db.memos[k]=existing+(existing?'\n\n':'')+'【ファイル: '+fname+'】\n'+memo;
+  SE();alert('メモに保存しました');
+  const el=document.getElementById('dmemo');if(el)el.value=db.memos[k];
+}
+
+function renderFileHistory(){
+  const el=document.getElementById('fileHistory');
+  if(!el)return;
+  if(!db.fileHistory||!db.fileHistory.length){el.innerHTML='<div class="empty"><div class="ei">📂</div>まだファイルがアップロードされていません</div>';return;}
+  el.innerHTML=db.fileHistory.slice(0,10).map(f=>`
+    <div class="mc2">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px">
+        <span class="ext ext-${f.ext}">${extLabel(f.ext)}</span>
+        <span style="font-size:13px;font-weight:500">${f.name}</span>
+        <span style="font-size:11px;color:var(--text3);margin-left:auto">${f.date}</span>
+      </div>
+      <div style="font-size:12px;color:var(--text2)">${f.summary||'（要約なし）'}</div>
+      ${f.taskCount?`<div style="font-size:11px;color:var(--accent);margin-top:4px">${f.taskCount}件のタスクを抽出</div>`:''}
+    </div>`).join('');
+}
+
+// ===== APP INIT =====
+function initApp(){updH();renderHome();renderTL('active');renderML('all');renderSkills();loadMemo();loadCfg();updCtx();renderFileHistory();if(db.apiKey)document.getElementById('cfg_api').value=db.apiKey;}
+function updH(){document.getElementById('hNick').textContent=db.p.nick||'';document.getElementById('hDate').textContent=new Date().toLocaleDateString('ja-JP',{month:'short',day:'numeric',weekday:'short'});}
+function showS(n,btn){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));document.querySelectorAll('.nb').forEach(b=>b.classList.remove('on'));document.getElementById('s-'+n).classList.add('on');btn.classList.add('on');if(n==='skills')renderSkills();if(n==='ai')updCtx();if(n==='home')renderHome();if(n==='files')renderFileHistory();}
+
+// HOME
+function renderHome(){rAlerts();rStats();rWGHome();rUrgHome();rNegl();}
+function rAlerts(){const t=new Date();t.setHours(0,0,0,0);const od=db.tasks.filter(x=>x.status!==2&&x.due&&new Date(x.due)<t);const sn=db.tasks.filter(x=>{if(x.status===2||!x.due)return false;const d=new Date(x.due);d.setHours(0,0,0,0);return(d-t)<=2*864e5&&d>=t;});let h='';if(od.length)h+=`<div class="alert ad">🚨 期限切れタスクが${od.length}件あります</div>`;if(sn.length)h+=`<div class="alert aw">⚠️ 2日以内期限が${sn.length}件</div>`;document.getElementById('alertsArea').innerHTML=h;}
+function rStats(){const act=db.tasks.filter(t=>t.status!==2).length;const done=db.tasks.filter(t=>t.status===2).length;const rate=db.tasks.length?Math.round(done/db.tasks.length*100):0;const wd=db.wg.filter(g=>g.done).length;document.getElementById('statsArea').innerHTML=`<div class="stat"><div class="sv">${act}</div><div class="sl">未完了</div></div><div class="stat"><div class="sv">${rate}%</div><div class="sl">完了率</div></div><div class="stat"><div class="sv">${wd}/${db.wg.length}</div><div class="sl">今週目標</div></div>`;}
+function rWGHome(){if(!db.wg.length){document.getElementById('wgHome').innerHTML='<div class="empty"><div class="ei">🎯</div>設定から今週の目標を追加できます</div>';return;}document.getElementById('wgHome').innerHTML=db.wg.map((g,i)=>`<div class="wgi"><span class="wgc" onclick="tWG(${i})">${g.done?'✅':'⬜'}</span><span class="wgt${g.done?' dn':''}">${g.text}</span></div>`).join('');}
+function tWG(i){db.wg[i].done=!db.wg[i].done;SE();renderHome();}
+function rUrgHome(){const t=new Date();t.setHours(0,0,0,0);const items=db.tasks.filter(x=>{if(x.status===2)return false;if(!x.due)return x.priority===3;const d=new Date(x.due);d.setHours(0,0,0,0);return d<=new Date(t.getTime()+2*864e5);}).slice(0,5);document.getElementById('urgHome').innerHTML=items.length?items.map(t=>tHTML(t)).join(''):'<div style="color:var(--text3);font-size:13px;padding:6px 0">急ぎのタスクはありません 👍</div>';}
+function rNegl(){const r=new Set(db.tasks.filter(t=>Date.now()-t.createdAt<7*864e5).map(t=>t.cat));const negl=db.p.cats.filter(c=>!r.has(c));const el=document.getElementById('neglArea');if(!negl.length){el.innerHTML='<div style="color:var(--text3);font-size:13px;padding:6px 0">全カテゴリ記録済み ✨</div>';return;}el.innerHTML=negl.map(c=>`<span class="badge bc" style="margin:3px">${c}</span>`).join('')+'<div style="font-size:12px;color:var(--text2);margin-top:8px">この業務のタスクが最近ありません</div>';}
+
+// TASKS
+function tHTML(t){const today=new Date();today.setHours(0,0,0,0);const od=t.due&&new Date(t.due)<today&&t.status!==2;const dl=t.due?Math.ceil((new Date(t.due)-today)/864e5):null;let cd='';if(dl!==null&&t.status!==2){if(dl<0)cd=`<span class="cd cdu">${Math.abs(dl)}日超過</span>`;else if(dl===0)cd=`<span class="cd cdu">今日まで</span>`;else if(dl<=3)cd=`<span class="cd cds">あと${dl}日</span>`;else cd=`<span class="cd cdo">あと${dl}日</span>`;}
+return `<div class="ti${od?' od':''}${t.status===2?' dn':''}"><div class="tchk${t.status===2?' on':''}" onclick="togT('${t.id}')">${t.status===2?'✓':''}</div><div class="tbody"><div class="tname">${PL[t.priority]||''} ${t.name}${t.ai?'<span style="font-size:10px;color:var(--accent);margin-left:5px">AI</span>':''}</div><div class="ttags">${t.cat?`<span class="badge bc">${t.cat}</span>`:''}<span class="badge bs${t.status}">${SL[t.status]}</span>${t.due?`<span class="badge bp${t.priority}">${t.due}</span>`:''}${cd}</div>${t.note?`<div style="font-size:12px;color:var(--text2);margin-top:5px">${t.note}</div>`:''}</div><div class="tacts"><button class="ib" onclick="openTM('${t.id}')">✏️</button><button class="ib del" onclick="delT('${t.id}')">🗑</button></div></div>`;}
+function ftask(btn){document.querySelectorAll('#s-tasks .tab').forEach(b=>b.classList.remove('on'));btn.classList.add('on');renderTL(btn.dataset.f);}
+function renderTL(f='active'){const today=new Date();today.setHours(0,0,0,0);let ts=[...db.tasks];if(f==='active')ts=ts.filter(t=>t.status!==2);else if(f==='today')ts=ts.filter(t=>t.due&&new Date(t.due).toDateString()===today.toDateString());else if(f==='week'){const e=new Date(today.getTime()+7*864e5);ts=ts.filter(t=>t.due&&new Date(t.due)>=today&&new Date(t.due)<=e);}else if(f==='overdue')ts=ts.filter(t=>t.due&&new Date(t.due)<today&&t.status!==2);else if(f==='done')ts=ts.filter(t=>t.status===2);ts.sort((a,b)=>b.priority-a.priority);const el=document.getElementById('taskList');el.innerHTML=ts.length?ts.map(t=>tHTML(t)).join(''):'<div class="empty"><div class="ei">✅</div>タスクがありません</div>';}
+function openTM(id){const m=document.getElementById('tModal');['t_nm','t_no'].forEach(k=>document.getElementById(k).value='');document.getElementById('t_st').value='0';document.getElementById('t_pr').value='2';document.getElementById('t_du').value='';document.getElementById('tMttl').textContent=id?'タスクを編集':'タスクを追加';const sel=document.getElementById('t_ct');sel.innerHTML=db.p.cats.map(c=>`<option>${c}</option>`).join('');if(id){const t=db.tasks.find(x=>x.id===id);if(t){document.getElementById('t_nm').value=t.name;document.getElementById('t_no').value=t.note||'';document.getElementById('t_st').value=t.status;document.getElementById('t_pr').value=t.priority;document.getElementById('t_du').value=t.due||'';sel.value=t.cat||'';m.dataset.eid=id;}}else delete m.dataset.eid;m.classList.remove('hidden');}
+function saveT(){const nm=document.getElementById('t_nm').value.trim();if(!nm){alert('タスク名を入力');return;}const m=document.getElementById('tModal');const t={id:m.dataset.eid||Date.now()+'',name:nm,cat:document.getElementById('t_ct').value,status:parseInt(document.getElementById('t_st').value),priority:parseInt(document.getElementById('t_pr').value),due:document.getElementById('t_du').value,note:document.getElementById('t_no').value,createdAt:Date.now()};if(m.dataset.eid){const i=db.tasks.findIndex(x=>x.id===m.dataset.eid);if(i>=0)db.tasks[i]={...db.tasks[i],...t};}else db.tasks.unshift(t);SE();cM('tModal');renderTL(document.querySelector('#s-tasks .tab.on')?.dataset.f||'active');renderHome();}
+function togT(id){const t=db.tasks.find(x=>x.id===id);if(!t)return;t.status=t.status===2?0:2;SE();renderTL(document.querySelector('#s-tasks .tab.on')?.dataset.f||'active');renderHome();}
+function delT(id){if(!confirm('削除しますか？'))return;db.tasks=db.tasks.filter(t=>t.id!==id);SE();renderTL();renderHome();}
+
+// MEET
+function fmeet(btn){document.querySelectorAll('#s-meet .tab').forEach(b=>b.classList.remove('on'));btn.classList.add('on');renderML(btn.dataset.f);}
+function openMM(){['m_co','m_no','m_dl'].forEach(k=>document.getElementById(k).value='');document.getElementById('m_ur').value='0';document.getElementById('m_dt').value=new Date().toISOString().split('T')[0];document.getElementById('mModal').classList.remove('hidden');}
+function saveMt(){const co=document.getElementById('m_co').value.trim();if(!co){alert('相手を入力');return;}db.meets.unshift({id:Date.now()+'',co,date:document.getElementById('m_dt').value,note:document.getElementById('m_no').value,urgent:parseInt(document.getElementById('m_ur').value),dl:document.getElementById('m_dl').value});SE();cM('mModal');renderML();}
+function delMt(id){if(!confirm('削除しますか？'))return;db.meets=db.meets.filter(m=>m.id!==id);SE();renderML();}
+function renderML(f='all'){let items=f==='urgent'?db.meets.filter(m=>m.urgent):db.meets;const today=new Date();today.setHours(0,0,0,0);document.getElementById('meetList').innerHTML=items.length?items.map(m=>{const dl=m.dl?Math.ceil((new Date(m.dl)-today)/864e5):null;let cd='';if(dl!==null){if(dl<0)cd=`<span class="cd cdu">${Math.abs(dl)}日超過</span>`;else if(dl<=3)cd=`<span class="cd cds">あと${dl}日</span>`;else cd=`<span class="cd cdo">あと${dl}日</span>`;}return `<div class="mc2"><div style="display:flex;justify-content:space-between;align-items:flex-start"><div><div style="font-size:14px;font-weight:600;margin-bottom:5px">${m.urgent?'🚨 ':''}${m.co}</div><div style="font-size:12px;color:var(--text2);margin-bottom:7px">${m.date}${m.dl?' → 期限:'+m.dl:''} ${cd}</div></div><button class="ib del" onclick="delMt('${m.id}')">🗑</button></div><div style="font-size:13px;color:var(--text2);line-height:1.6">${m.note||'メモなし'}</div></div>`;}).join(''):'<div class="empty"><div class="ei">🤝</div>記録がありません</div>';}
+
+// SKILLS
+function renderSkills(){drawRadar();rMG();rGTl();}
+function drawRadar(){const c=document.getElementById('radarCanvas');if(!c)return;const ctx=c.getContext('2d');const W=260,H=260,cx=130,cy=130,R=88;ctx.clearRect(0,0,W,H);const n=SK.length;const ang=SK.map((_,i)=>-Math.PI/2+i*2*Math.PI/n);for(let r=2;r<=10;r+=2){ctx.beginPath();ang.forEach((a,i)=>{const x=cx+R*r/10*Math.cos(a),y=cy+R*r/10*Math.sin(a);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.closePath();ctx.strokeStyle=r===10?'rgba(255,255,255,.15)':'rgba(255,255,255,.07)';ctx.lineWidth=1;ctx.stroke();}ang.forEach(a=>{ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+R*Math.cos(a),cy+R*Math.sin(a));ctx.strokeStyle='rgba(255,255,255,.1)';ctx.stroke();});ctx.beginPath();ang.forEach((a,i)=>{const v=db.skills[SK[i]]||0;const x=cx+R*v/10*Math.cos(a),y=cy+R*v/10*Math.sin(a);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.closePath();ctx.fillStyle='rgba(124,111,255,.22)';ctx.fill();ctx.strokeStyle='#7c6fff';ctx.lineWidth=2;ctx.stroke();ang.forEach((a,i)=>{const v=db.skills[SK[i]]||0;ctx.beginPath();ctx.arc(cx+R*v/10*Math.cos(a),cy+R*v/10*Math.sin(a),4,0,Math.PI*2);ctx.fillStyle='#7c6fff';ctx.fill();});ctx.font='500 11px "Noto Sans JP",sans-serif';ctx.fillStyle='rgba(232,232,240,.8)';ctx.textAlign='center';ctx.textBaseline='middle';ang.forEach((a,i)=>{const lr=R+22;ctx.fillText(SK[i]+'('+db.skills[SK[i]]+')',cx+lr*Math.cos(a),cy+lr*Math.sin(a));});}
+function rMG(){const el=document.getElementById('monthGoal');if(!db.p.goalMonth){el.innerHTML='<div style="color:var(--text3);font-size:13px">目標が設定されていません</div>';return;}const done=db.tasks.filter(t=>t.status===2).length,total=db.tasks.length;const pct=total?Math.round(done/total*100):0;el.innerHTML=`<div style="font-size:14px;font-weight:500;margin-bottom:10px">${db.p.goalMonth}</div><div class="pr"><div class="pl"><span>タスク完了率</span><span>${pct}%</span></div><div class="pb"><div class="pf" style="width:${pct}%;background:var(--accent2)"></div></div></div>`;}
+function openSE(){document.getElementById('seRows').innerHTML=SK.map(s=>`<div class="ser"><div class="sel2">${s}</div><input type="range" min="1" max="10" value="${db.skills[s]||5}" id="se_${s}" oninput="document.getElementById('sev_${s}').textContent=this.value"><div class="sev" id="sev_${s}">${db.skills[s]||5}</div></div>`).join('');document.getElementById('skModal').classList.remove('hidden');}
+function saveSk(){SK.forEach(s=>{db.skills[s]=parseInt(document.getElementById('se_'+s).value);});SE();cM('skModal');drawRadar();}
+function openGM(){document.getElementById('g_tx').value='';const sel=document.getElementById('g_ct');sel.innerHTML=db.p.cats.map(c=>`<option>${c}</option>`).join('');document.getElementById('grModal').classList.remove('hidden');}
+function saveGr(){const t=document.getElementById('g_tx').value.trim();if(!t)return;db.growth.unshift({id:Date.now()+'',text:t,cat:document.getElementById('g_ct').value,date:new Date().toLocaleDateString('ja-JP')});SE();cM('grModal');rGTl();}
+function rGTl(){const el=document.getElementById('growthTl');el.innerHTML=db.growth.length?db.growth.slice(0,10).map(g=>`<div class="tli"><div class="tld">📌</div><div><div style="font-size:11px;color:var(--text3);margin-bottom:3px">${g.date}${g.cat?' — '+g.cat:''}</div><div style="font-size:13px;line-height:1.6">${g.text}</div></div></div>`).join(''):'<div class="empty"><div class="ei">📝</div>成長の記録をつけましょう</div>';}
+
+// MEMO
+function switchMT(btn){document.querySelectorAll('#s-memo .tab').forEach(b=>b.classList.remove('on'));btn.classList.add('on');document.getElementById('mt-daily').style.display=btn.dataset.mt==='daily'?'block':'none';document.getElementById('mt-weekly').style.display=btn.dataset.mt==='weekly'?'block':'none';}
+function saveDM(){const k=new Date().toISOString().split('T')[0];db.memos[k]=document.getElementById('dmemo').value;SE();rMH();}
+function loadMemo(){const k=new Date().toISOString().split('T')[0];document.getElementById('dmemo').value=db.memos[k]||'';rMH();loadWk();}
+function rMH(){const el=document.getElementById('memoHist');const today=new Date().toISOString().split('T')[0];const keys=Object.keys(db.memos).filter(k=>k!==today).sort((a,b)=>b.localeCompare(a)).slice(0,6);el.innerHTML=keys.length?keys.map(k=>`<div style="margin-bottom:12px"><div style="font-size:11px;color:var(--text3);margin-bottom:4px">${k}</div><div style="font-size:13px;color:var(--text2);background:var(--bg3);padding:10px;border-radius:8px;line-height:1.7">${db.memos[k]}</div></div>`).join(''):'<div style="color:var(--text3);font-size:13px">まだありません</div>';}
+function saveWk(){const k=wkK();if(!Array.isArray(db.weeklies))db.weeklies=[];const ex=db.weeklies.findIndex(w=>w.k===k);const obj={k,g:document.getElementById('wg1').value,b:document.getElementById('wg2').value,n:document.getElementById('wg3').value,d:new Date().toLocaleDateString('ja-JP')};if(ex>=0)db.weeklies[ex]=obj;else db.weeklies.unshift(obj);SE();alert('保存しました');rWH();}
+function wkK(){const d=new Date(),day=d.getDay(),diff=d.getDate()-day+(day===0?-6:1);return new Date(new Date(d).setDate(diff)).toISOString().split('T')[0];}
+function loadWk(){const k=wkK();const w=(db.weeklies||[]).find(x=>x.k===k)||{};document.getElementById('wg1').value=w.g||'';document.getElementById('wg2').value=w.b||'';document.getElementById('wg3').value=w.n||'';rWH();}
+function rWH(){const el=document.getElementById('wkHist');const k=wkK();const past=(db.weeklies||[]).filter(w=>w.k!==k).slice(0,4);el.innerHTML=past.length?past.map(w=>`<div style="margin-bottom:14px;padding:12px;background:var(--bg3);border-radius:10px"><div style="font-size:11px;color:var(--text3);margin-bottom:7px">${w.d}</div>${w.g?`<div style="font-size:13px;margin-bottom:3px">✅ ${w.g}</div>`:''}${w.b?`<div style="font-size:13px;margin-bottom:3px">⚠️ ${w.b}</div>`:''}${w.n?`<div style="font-size:13px">→ ${w.n}</div>`:''}</div>`).join(''):'<div style="color:var(--text3);font-size:13px">まだありません</div>';}
+
+// AI
+function buildCtx(){const today=new Date().toISOString().split('T')[0];const od=db.tasks.filter(t=>t.status!==2&&t.due&&new Date(t.due)<new Date()).map(t=>t.name);const act=db.tasks.filter(t=>t.status!==2).slice(0,6).map(t=>`・${t.name}（${t.due||'期限なし'}、${SL[t.status]}）`);return `【マイOSコンテキスト】\nニックネーム: ${db.p.nick} / 立場: ${db.p.level}\n担当業務: ${db.p.cats.join('、')}\n今月の目標: ${db.p.goalMonth||'未設定'}\n仕事の軸: ${db.p.values||'未設定'}\n苦手業務: ${db.p.weak||'未設定'}\n現在の課題: ${db.p.issues||'未設定'}\n\n【今週の目標・成長アクション】\n${db.wg.map(g=>`${g.done?'[完]':'[未]'} ${g.text}`).join('\n')||'なし'}\n\n【スキル評価】\n${SK.map(s=>s+':'+db.skills[s]).join('、')}\n\n【未完了タスク（上位6件）】\n${act.join('\n')||'なし'}\n\n【期限切れ】\n${od.length?od.join('、'):'なし'}\n\n【今日のメモ】\n${db.memos[today]||'（なし）'}`;}
+function updCtx(){const el=document.getElementById('ctxBox');if(el)el.textContent=mask(buildCtx());}
+function copyCtx(){const t=mask(buildCtx());navigator.clipboard.writeText(t).then(()=>alert('マスク済みでコピーしました！')).catch(()=>{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');document.body.removeChild(a);alert('コピーしました！');});}
+async function callG(prompt){const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${db.apiKey}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.7}})});const d=await res.json();if(d.error)throw new Error(d.error.message);return d.candidates?.[0]?.content?.parts?.[0]?.text||'';}
+async function sendChat(){const inp=document.getElementById('chatIn');const msg=inp.value.trim();if(!msg)return;if(!db.apiKey){alert('APIキーが必要です。設定画面から入力してください。');return;}inp.value='';appMsg('me',msg);const tp=appTyping();const sys=`あなたは${db.p.nick}（${db.p.level}）専任のビジネスコーチです。以下の情報を把握した上で、具体的・実践的なアドバイスを短くしてください。主体性を最大限尊重し、管理ではなく「自分で決める」感覚を大切に。日本語で回答。\n\n${mask(buildCtx())}\n\n回答構成:\n- 状況の簡単な整理（1〜2行）\n- 具体的な行動提案（1〜3つ）\n- 一言の励まし`;
+  try{const r=await callG(sys+'\n\n質問: '+mask(msg));tp.remove();appMsg('ai',r);}catch(e){tp.remove();appMsg('ai','エラー: '+e.message);}
+}
+function appMsg(role,text){const el=document.getElementById('chatArea');const d=document.createElement('div');d.className='cm '+role;d.innerHTML=`<div class="cav">${role==='ai'?'🤖':'👤'}</div><div class="cb">${text.replace(/\n/g,'<br>').replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')}</div>`;el.appendChild(d);el.scrollTop=el.scrollHeight;return d;}
+function appTyping(){const el=document.getElementById('chatArea');const d=document.createElement('div');d.className='cm ai';d.innerHTML='<div class="cav">🤖</div><div class="cb"><div class="typing"><span></span><span></span><span></span></div></div>';el.appendChild(d);el.scrollTop=el.scrollHeight;return d;}
+
+// SETTINGS
+function loadCfg(){document.getElementById('cfg_n').value=db.p.nick||'';document.getElementById('cfg_lv').value=db.p.level||'中堅（3〜7年）';document.getElementById('cfg_gm').value=db.p.goalMonth||'';document.getElementById('cfg_val').value=db.p.values||'';document.getElementById('cfg_wk').value=db.p.weak||'';rWGC();}
+function rWGC(){document.getElementById('wgCfg').innerHTML=db.wg.map((g,i)=>`<div style="display:flex;gap:8px;margin-bottom:8px"><input type="text" value="${g.text.replace(/"/g,'&quot;')}" oninput="db.wg[${i}].text=this.value;SE()"><button class="ib del" onclick="db.wg.splice(${i},1);SE();rWGC();renderHome()">🗑</button></div>`).join('');}
+function addWG(){db.wg.push({text:'新しい目標',done:false});SE();rWGC();renderHome();}
+function saveAK(){db.apiKey=document.getElementById('cfg_api').value.trim();SE();alert('保存しました');}
+function expD(){const blob=new Blob([JSON.stringify({encrypted:localStorage.getItem(SKEY),pinHash:localStorage.getItem(PKEY),v:2,exportedAt:new Date().toISOString()},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`myos_backup_${new Date().toISOString().split('T')[0]}.json`;a.click();}
+function impD(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=async e=>{try{const d=JSON.parse(e.target.result);if(d.encrypted&&d.pinHash){localStorage.setItem(SKEY,d.encrypted);localStorage.setItem(PKEY,d.pinHash);alert('インポートしました。PINを入力してください。');location.reload();}else alert('形式が正しくありません');}catch(e2){alert('ファイルエラー');}};r.readAsText(f);}
+function resetAll(){localStorage.removeItem(SKEY);localStorage.removeItem(PKEY);location.reload();}
+function cM(id){document.getElementById(id).classList.add('hidden');}
+
+// BOOT
+initSkillSetup();updBar();
+const hasPIN=localStorage.getItem(PKEY);
+const hasData=localStorage.getItem(SKEY);
+if(hasPIN&&hasData){document.getElementById('lockScreen').style.display='flex';}
+else if(!hasPIN){document.getElementById('lockScreen').style.display='none';document.getElementById('pinSetup').style.display='flex';}
+</script>
+</body>
+</html>
